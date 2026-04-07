@@ -1,1 +1,367 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Active Security Dashboard</title>
+    
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;600&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+    
+    <script src="https://cdn.jsdelivr.net/npm/mermaid/dist/mermaid.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 
+    <style>
+        /* --- Exact Color Palette --- */
+        :root {
+            --bg-main: #0f172a; 
+            --bg-card: #162032; 
+            --bg-input: #0b1121; 
+            --cyan: #00e5ff;
+            --red: #ff3366;
+            --green: #00fa9a;
+            --yellow: #ffcc00;
+            --text-main: #94a3b8;
+            --text-light: #e2e8f0;
+            --border-color: #1e293b;
+        }
+
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+
+        body {
+            background-color: var(--bg-main);
+            color: var(--text-main);
+            font-family: 'Poppins', sans-serif;
+            min-height: 100vh;
+            padding: 40px 20px;
+        }
+
+        .container { max-width: 1200px; margin: 0 auto; }
+
+        /* --- Section Headers --- */
+        h2 {
+            color: var(--cyan);
+            font-size: 1.6rem;
+            display: flex;
+            align-items: center;
+            margin-bottom: 20px;
+            border-bottom: 1px solid var(--border-color);
+            padding-bottom: 10px;
+            margin-top: 40px;
+        }
+
+        h2::before {
+            content: '●'; margin-right: 12px; font-size: 1.2rem;
+            color: var(--cyan); text-shadow: 0 0 10px var(--cyan);
+        }
+
+        /* --- Cards --- */
+        .card {
+            background: var(--bg-card);
+            border: 1px solid var(--border-color);
+            border-radius: 8px;
+            padding: 25px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+        }
+
+        /* --- Diagrams --- */
+        .diagram-grid { display: grid; grid-template-columns: 1fr; gap: 20px; }
+        .diagram-wrapper {
+            background: var(--bg-input); border-radius: 8px; padding: 20px;
+            border: 1px solid var(--border-color); overflow-x: auto;
+            display: flex; justify-content: center;
+        }
+        .mermaid { width: 100%; display: flex; justify-content: center; }
+        .mermaid svg { min-width: 800px; max-width: 100%; height: auto !important; }
+
+        /* --- Interactive Simulation Grid --- */
+        .sim-grid { display: grid; grid-template-columns: 1fr 1.5fr; gap: 30px; }
+        @media (max-width: 768px) { .sim-grid { grid-template-columns: 1fr; } }
+
+        /* --- Inputs & Buttons --- */
+        .input-group { display: flex; flex-direction: column; gap: 15px; }
+        .input-group label { color: var(--text-light); font-size: 0.9rem; font-weight: 600; }
+        input {
+            width: 100%; padding: 15px; background: var(--bg-input);
+            border: 1px solid var(--border-color); border-radius: 6px; color: #fff;
+            font-family: 'Space Mono', monospace; font-size: 1rem; outline: none; transition: border 0.3s;
+        }
+        input:focus { border-color: var(--cyan); }
+        button {
+            width: 100%; padding: 15px; background: var(--cyan); color: #000;
+            border: none; border-radius: 6px; font-weight: bold; font-size: 1rem;
+            cursor: pointer; transition: 0.3s; margin-top: 10px;
+            box-shadow: 0 0 15px rgba(0, 229, 255, 0.3);
+        }
+        button:hover { background: #00b8cc; }
+
+        /* --- Interactive CAPTCHA Box --- */
+        #interactive-captcha {
+            display: none; background: rgba(255, 51, 102, 0.1);
+            border: 1px solid var(--red); padding: 20px; border-radius: 6px;
+            margin-top: 15px; animation: fadeIn 0.5s ease-in-out;
+        }
+        .captcha-code {
+            background: #000; color: #fff; padding: 10px; text-align: center;
+            font-family: 'Space Mono', monospace; font-size: 1.5rem; letter-spacing: 5px;
+            margin: 10px 0; border-radius: 4px; user-select: none;
+        }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(-10px); } to { opacity: 1; transform: translateY(0); } }
+
+        /* --- Active Terminal --- */
+        .terminal {
+            background: var(--bg-input); border: 1px solid var(--border-color);
+            border-radius: 6px; padding: 20px; height: 380px; overflow-y: auto;
+            font-family: 'Space Mono', monospace; font-size: 0.85rem; line-height: 1.6;
+        }
+        .terminal::-webkit-scrollbar { width: 8px; }
+        .terminal::-webkit-scrollbar-track { background: var(--bg-card); }
+        .terminal::-webkit-scrollbar-thumb { background: var(--text-main); border-radius: 4px; }
+        .log-sys { color: var(--green); }
+        .log-time { color: var(--green); margin-right: 8px; }
+        .log-info { color: var(--cyan); }
+        .log-error { color: var(--red); }
+        .log-warn { color: var(--yellow); }
+
+        /* --- NEW: Analysis Layout --- */
+        .analysis-grid {
+            display: grid;
+            grid-template-columns: 1fr 1.5fr;
+            gap: 30px;
+            align-items: center;
+        }
+        @media (max-width: 900px) { .analysis-grid { grid-template-columns: 1fr; } }
+        
+        .insight-box {
+            background: rgba(0, 229, 255, 0.05);
+            border-left: 4px solid var(--cyan);
+            padding: 15px 20px;
+            border-radius: 4px;
+            margin-bottom: 15px;
+        }
+        .insight-box.danger {
+            background: rgba(255, 51, 102, 0.05);
+            border-left: 4px solid var(--red);
+        }
+        .insight-box h4 { color: var(--text-light); margin-bottom: 5px; font-size: 1.1rem; }
+        .insight-box p { font-size: 0.9rem; line-height: 1.5; }
+        .insight-box strong { color: #fff; }
+
+        .chart-container { width: 100%; height: 350px; }
+    </style>
+</head>
+<body>
+
+    <div class="container">
+        
+        <h2>System Architecture & Sequence Flow</h2>
+        <div class="card diagram-grid">
+            <div class="diagram-wrapper">
+                <div class="mermaid">
+                    %%{init: {'theme': 'dark', 'themeVariables': { 'primaryColor': '#0f172a', 'edgeLabelBackground':'#162032', 'tertiaryColor': '#162032'}}}%%
+                    graph LR
+                        A[👾 Threat Actor] -->|Hybrid Payload| B(🛡️ Security Gateway)
+                        B --> C{🧩 CAPTCHA Engine}
+                        C -.->|Failed: Blocked| D[🚫 Drop Connection]
+                        C ===>|Passed: Verified| E[💻 Web App Server]
+                        E <--> F[(🗄️ Secure Database)]
+                        classDef act fill:#162032,stroke:#00e5ff,stroke-width:2px,color:#fff;
+                        classDef threat fill:#162032,stroke:#ff3366,stroke-width:2px,color:#fff;
+                        class A threat; class B,C,E,F act; class D threat;
+                </div>
+            </div>
+            <div class="diagram-wrapper">
+                <div class="mermaid">
+                    %%{init: {'theme': 'dark', 'themeVariables': { 'actorBkg':'#0f172a', 'actorBorder':'#00e5ff', 'actorTextColor':'#94a3b8', 'signalColor':'#00e5ff', 'signalTextColor':'#94a3b8', 'labelBoxBkgColor':'#162032', 'labelBoxBorderColor':'#00e5ff', 'noteBkgColor':'#ff3366', 'noteTextColor':'#fff'}}}%%
+                    sequenceDiagram
+                        autonumber
+                        actor U as 👾 Threat Actor
+                        actor S as 🛡️ Security Gateway
+                        actor C as 🧩 CAPTCHA AI
+                        participant DB as 🗄️ Backend DB
+                        
+                        U->>S: Burst POST /login (Brute Force)
+                        activate S
+                        S->>S: Log Failed Attempts
+                        Note right of S: Rate Limit Exceeded!<br>Triggering Layer 2
+                        
+                        rect rgb(42, 8, 16)
+                            S->>U: 403 Challenge Request
+                            activate U
+                            U->>C: Attempt to bypass
+                            activate C
+                            C-->>S: Signature = BOT
+                            deactivate C
+                            Note over S,U: THREAT MITIGATED
+                            S--xU: IP Blacklisted
+                            deactivate U
+                        end
+                        
+                        S->>DB: Secure Query (Normal User)
+                        activate DB
+                        DB-->>S: Data
+                        deactivate DB
+                        deactivate S
+                </div>
+            </div>
+        </div>
+
+        <h2>Hybrid Attack Simulation</h2>
+        <div class="card">
+            <div class="sim-grid">
+                <div class="input-group">
+                    <label>Target System (Simulated Bot Target)</label>
+                    <input type="text" id="target-user" value="admin" placeholder="Username">
+                    <input type="password" id="target-pass" placeholder="Payload / Password">
+                    <button id="exec-btn" onclick="runAttack()">Execute Login</button>
+
+                    <div id="interactive-captcha">
+                        <p style="color: var(--red); font-weight: bold; margin-bottom: 5px;">⚠️ Suspicious Activity Detected!</p>
+                        <p style="font-size: 0.85rem; color: #fff;">Please solve the CAPTCHA to verify you are human.</p>
+                        <div class="captcha-code">AX9-ZQ</div>
+                        <input type="text" id="captcha-input" placeholder="Enter code here...">
+                        <button onclick="verifyCaptcha()" style="background: var(--red); color: #fff;">Verify CAPTCHA</button>
+                    </div>
+                </div>
+
+                <div class="terminal" id="terminal-output">
+                    <div class="log-sys">> System initialized.</div>
+                    <div class="log-sys">> Listening for incoming connections on port 443...</div>
+                </div>
+            </div>
+        </div>
+
+        <h2>Performance & Security Analysis</h2>
+        <div class="card">
+            <div class="analysis-grid">
+                
+                <div class="analysis-text">
+                    <h3 style="color: var(--text-light); margin-bottom: 20px; font-weight: 600;">Data Breakdown</h3>
+                    
+                    <div class="insight-box danger">
+                        <h4>🛑 Traffic Blocked (99.9% Drop)</h4>
+                        <p>A vulnerable system processes every bot guess (e.g., <strong>15,000 requests</strong>). By adding CAPTCHA, the attack is permanently halted after exactly <strong>3 failed attempts</strong>.</p>
+                    </div>
+
+                    <div class="insight-box">
+                        <h4>⚡ Server CPU Saved</h4>
+                        <p>Processing thousands of fake logins maxes out server databases to <strong>95% Load</strong> causing lag. The CAPTCHA layer intercepts bad traffic early, keeping the server healthy at <strong>15% Load</strong>.</p>
+                    </div>
+
+                    <div class="insight-box">
+                        <h4>🛡️ 0% Breach Rate</h4>
+                        <p>Because automated bots cannot visually solve the "AX9-ZQ" puzzle, the success rate of a brute-force hybrid attack drops entirely to <strong>zero</strong>.</p>
+                    </div>
+                </div>
+
+                <div class="chart-container">
+                    <canvas id="metricsChart"></canvas>
+                </div>
+
+            </div>
+        </div>
+
+    </div>
+
+    <script>
+        mermaid.initialize({ startOnLoad: true });
+
+        // Terminal & CAPTCHA Logic
+        let attemptCount = 0;
+        const terminal = document.getElementById('terminal-output');
+        const execBtn = document.getElementById('exec-btn');
+        const captchaBox = document.getElementById('interactive-captcha');
+
+        function getTimestamp() { return new Date().toLocaleTimeString('en-US', { hour12: true }); }
+
+        function appendLog(htmlContent) {
+            const div = document.createElement('div');
+            div.innerHTML = htmlContent;
+            terminal.appendChild(div);
+            terminal.scrollTop = terminal.scrollHeight;
+        }
+
+        function runAttack() {
+            const user = document.getElementById('target-user').value || 'unknown';
+            const pass = document.getElementById('target-pass').value;
+
+            execBtn.disabled = true; execBtn.style.opacity = '0.5';
+
+            if (user === 'admin' && pass === 'admin') {
+                setTimeout(() => { appendLog(`<span class="log-time">[${getTimestamp()}]</span><span class="log-info">POST /login request for user '${user}'...</span>`); }, 300);
+                setTimeout(() => {
+                    appendLog(`<span class="log-time">[${getTimestamp()}]</span><span class="log-sys" style="font-weight:bold;">SUCCESS: Valid credentials. Access Granted to ${user}.</span>`);
+                    attemptCount = 0; execBtn.disabled = false; execBtn.style.opacity = '1';
+                }, 800);
+                return;
+            }
+
+            attemptCount++;
+            setTimeout(() => { appendLog(`<span class="log-time">[${getTimestamp()}]</span><span class="log-info">POST /login attempt ${attemptCount} for user '${user}'.</span>`); }, 300);
+            
+            setTimeout(() => {
+                if (attemptCount < 3) {
+                    appendLog(`<span class="log-time">[${getTimestamp()}]</span><span class="log-error">AUTH FAILED: Incorrect credentials.</span>`);
+                    execBtn.disabled = false; execBtn.style.opacity = '1';
+                } else if (attemptCount >= 3) {
+                    appendLog(`<span class="log-time">[${getTimestamp()}]</span><span class="log-error">AUTH FAILED: Incorrect credentials.</span>`);
+                    setTimeout(() => {
+                        appendLog(`<span class="log-time">[${getTimestamp()}]</span><span class="log-warn">ALERT: Threshold exceeded. Triggering Layer 2 Defense.</span>`);
+                        captchaBox.style.display = 'block';
+                    }, 500);
+                }
+            }, 800);
+        }
+
+        function verifyCaptcha() {
+            const inputVal = document.getElementById('captcha-input').value.toUpperCase();
+            appendLog(`<span class="log-time">[${getTimestamp()}]</span><span class="log-info">User submitted CAPTCHA: '${inputVal}'</span>`);
+            setTimeout(() => {
+                if (inputVal === 'AX9-ZQ') {
+                    appendLog(`<span class="log-time">[${getTimestamp()}]</span><span class="log-sys">SUCCESS: Human verified. Removing block.</span>`);
+                    attemptCount = 0; captchaBox.style.display = 'none'; document.getElementById('captcha-input').value = '';
+                    execBtn.disabled = false; execBtn.style.opacity = '1';
+                } else {
+                    appendLog(`<span class="log-time">[${getTimestamp()}]</span><span class="log-error">ERROR: Invalid CAPTCHA. IP remains blocked.</span>`);
+                }
+            }, 600);
+        }
+
+        // Updated Chart.js Implementation
+        const ctx = document.getElementById('metricsChart').getContext('2d');
+        Chart.defaults.color = '#94a3b8';
+        Chart.defaults.font.family = "'Poppins', sans-serif";
+
+        new Chart(ctx, {
+            type: 'bar',
+            data: {
+                labels: ['Malicious Requests', 'Server CPU Load (%)', 'Bot Success Rate'],
+                datasets: [
+                    {
+                        label: 'Without CAPTCHA',
+                        data: [15000, 95, 100],
+                        backgroundColor: 'rgba(255, 51, 102, 0.1)',
+                        borderColor: '#ff3366',
+                        borderWidth: 2
+                    },
+                    {
+                        label: 'With CAPTCHA',
+                        data: [3, 15, 0],
+                        backgroundColor: 'rgba(0, 229, 255, 0.1)',
+                        borderColor: '#00e5ff',
+                        borderWidth: 2
+                    }
+                ]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: { legend: { position: 'top', labels: { color: '#fff', boxWidth: 15, usePointStyle: false } } },
+                scales: {
+                    y: { beginAtZero: true, grid: { color: 'rgba(255, 255, 255, 0.05)', drawBorder: false } },
+                    x: { grid: { display: false } }
+                }
+            }
+        });
+    </script>
+</body>
+</html>
